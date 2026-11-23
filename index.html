@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>App Metales v4.9</title>
+  <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --primary: #2c3e50; --secondary: #34495e; --accent: #d35400; --light: #ecf0f1; --white: #ffffff; --danger: #e74c3c; --success: #27ae60; }
+    body { font-family: 'Segoe UI', sans-serif; background: var(--light); margin: 0; color: var(--primary); }
+    #login-screen { position: fixed; inset: 0; background: var(--primary); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .login-card { background: white; padding: 30px; border-radius: 12px; width: 300px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+    header { background: var(--primary); color: white; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .nav-modulos { display: flex; background: #1a252f; }
+    .nav-modulos button { flex: 1; padding: 14px; border: none; background: none; color: #95a5a6; font-weight: bold; cursor: pointer; font-size: 13px; text-transform: uppercase; }
+    .nav-modulos button.active { color: white; background: var(--accent); }
+    .global-controls { background: white; padding: 15px; display: flex; gap: 20px; justify-content: center; border-bottom: 1px solid #ddd; flex-wrap: wrap; }
+    .global-controls div { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+    nav.tabs { display: flex; background: var(--secondary); overflow-x: auto; scrollbar-width: none; }
+    .tab-btn { flex: 1; padding: 15px; border: none; background: none; color: #bdc3c7; cursor: pointer; font-weight: 600; min-width: 100px; }
+    .tab-btn.active { color: white; border-bottom: 4px solid var(--accent); background: rgba(255,255,255,0.1); }
+    .container { padding: 20px; max-width: 700px; margin: auto; }
+    .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+    .sub-tabs { display: flex; margin-bottom: 20px; gap: 10px; }
+    .sub-tab-btn { flex: 1; padding: 10px; border: 1px solid #ccc; background: #f8f9fa; cursor: pointer; font-weight: bold; border-radius: 6px; }
+    .sub-tab-btn.active { background: var(--primary); color: white; }
+    label { display: block; font-weight: 700; font-size: 13px; margin-bottom: 5px; color: #555; }
+    input, select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #ccc; font-size: 15px; margin-bottom: 15px; box-sizing: border-box; }
+    .btn-submit { background: var(--accent); color: white; border: none; padding: 16px; border-radius: 8px; font-weight: 700; cursor: pointer; width: 100%; font-size: 16px; box-shadow: 0 4px 0 #a04000; transition: all 0.2s; }
+    .btn-submit:active { transform: translateY(3px); box-shadow: 0 1px 0 #a04000; }
+    .btn-submit:disabled { background: #95a5a6; box-shadow: none; cursor: not-allowed; transform: none; }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .loader { text-align: center; color: var(--accent); font-weight: bold; padding: 10px; font-size: 14px; }
+    .prod-list-container { margin-top: 25px; border-top: 2px solid #eee; padding-top: 15px; }
+    .prod-item { background: #fff; border: 1px solid #ddd; padding: 12px; margin-bottom: 10px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .prod-info { flex-grow: 1; }
+    .prod-btns { display: flex; gap: 8px; }
+    .btn-edit { background: #3498db; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+    .btn-delete { background: #e74c3c; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+    .badge-prev { background: #95a5a6; color: white; padding: 2px 6px; border-radius: 4px; font-size: 11px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+
+  <div id="login-screen">
+    <div class="login-card">
+      <h2 style="color:var(--primary); margin-bottom:20px">METALES ACCESO</h2>
+      <input type="text" id="user" placeholder="Usuario">
+      <input type="password" id="pass" placeholder="Contraseña">
+      <button class="btn-submit" onclick="ejecutarLogin()" id="btn-login">CONECTAR</button>
+      <div id="login-status" class="loader"></div>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header>
+      <h2 style="margin:0; font-size:18px">PANEL DE CONTROL</h2>
+      <span id="header-usuario" style="font-size: 13px; opacity: 0.8"></span>
+    </header>
+
+    <div class="nav-modulos">
+      <button id="nav-prod" class="active" onclick="cambiarModulo('produccion')">Producción</button>
+      <button id="nav-pruebas" onclick="cambiarModulo('pruebas')">Módulo Pruebas</button>
+    </div>
+
+    <div id="modulo-produccion">
+      <div class="global-controls">
+        <div>📅 <input type="date" id="g-fecha" onchange="sincronizarTodo()"></div>
+        <div>🕒 <select id="g-turno" onchange="sincronizarTodo()"></select></div>
+      </div>
+
+      <nav class="tabs" id="tabs-maquinas"></nav>
+
+      <div class="container">
+        <h3 id="txt-maquina" style="text-align:center; color:var(--accent)">-</h3>
+        
+        <div class="sub-tabs">
+          <button id="st-horas" class="sub-tab-btn active" onclick="setSeccion('horas')">DATOS PRODUCCIÓN</button>
+          <button id="st-inc" class="sub-tab-btn" onclick="setSeccion('inc')">INCIDENCIAS</button>
+        </div>
+
+        <div id="sec-horas" class="card">
+          <input type="hidden" id="p-id">
+          <label>Nº LOTE / REFERENCIA</label>
+          <input type="text" id="p-lote" placeholder="Lote obligatorio..." oninput="mod(1)">
+          
+          <div id="form-std">
+            <div class="grid-2">
+              <div class="form-group"><label>Horas Inicio</label><input type="number" id="h-ini"></div>
+              <div class="form-group"><label>Horas Fin</label><input type="number" id="h-fin" oninput="mod(1)"></div>
+            </div>
+            <button class="btn-submit" id="btn-env-std" onclick="enviarProd()">GUARDAR REGISTRO</button>
+            <button class="btn-submit hidden" id="btn-canc-edit" onclick="cancelarEdicion()" style="background:#7f8c8d; box-shadow:0 4px 0 #636e72; margin-top:10px">CANCELAR EDICIÓN</button>
+          </div>
+
+          <div id="form-md" class="hidden">
+            <label>Operario</label><select id="md-op"></select>
+            <div class="grid-2">
+              <input type="number" id="md-hmi" placeholder="H. Maq Ini"><input type="number" id="md-hmf" placeholder="H. Maq Fin" oninput="mod(1)">
+              <input type="number" id="md-hpi" placeholder="H. Prod Ini"><input type="number" id="md-hpf" placeholder="H. Prod Fin" oninput="mod(1)">
+              <input type="number" id="md-ci" placeholder="Cont. Ini"><input type="number" id="md-cf" placeholder="Cont. Fin" oninput="mod(1)">
+            </div>
+            <div class="grid-2">
+              <div><label>Nº Saca FeSi</label><input type="text" id="md-fesi" placeholder="Nº Saca..." oninput="mod(1)"></div>
+              <div><label>m³ Agua Gastados</label><input type="number" id="md-agua" placeholder="m³..." oninput="mod(1)"></div>
+            </div>
+            <label>Observaciones</label><input type="text" id="md-obs" placeholder="Observaciones..." oninput="mod(1)">
+            <button class="btn-submit" id="btn-env-md" onclick="enviarMD()">GUARDAR MEDIOS DENSOS</button>
+          </div>
+
+          <div class="prod-list-container">
+            <h4 style="margin:0 0 10px 0; color:var(--primary)">📋 REGISTROS DEL TURNO ACTUAL</h4>
+            <div id="lista-prod-actual"></div>
+            <h4 style="margin:20px 0 10px 0; color:#7f8c8d">🔍 TURNO ANTERIOR </h4>
+            <div id="lista-prod-anterior"></div>
+          </div>
+        </div>
+
+        <div id="sec-inc" class="card hidden">
+          <label>Activo</label><select id="i-maq"></select>
+          <div class="grid-2">
+            <div><label>Parada</label><select id="i-h1" onchange="mod(2)"></select></div>
+            <div><label>Arranque</label><select id="i-h2" onchange="mod(2)"></select></div>
+          </div>
+          <label>Motivo</label><select id="i-mot"></select>
+          <input type="text" id="i-obs" placeholder="Notas..." oninput="mod(2)">
+          <button class="btn-submit" onclick="enviarInc()">GUARDAR INCIDENCIA</button>
+          <div id="lista-historial" class="prod-list-container"></div>
+          <div id="lista-recientes" style="margin-top:20px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modulo-pruebas" class="hidden">
+      <div class="container">
+        <div class="card">
+          <h3 style="margin-top:0; color:var(--primary); text-align: center;">REGISTRO DE PRUEBA</h3>
+          <label>PROVEEDOR / ORIGEN</label>
+          <input type="text" id="pr-prov" placeholder="Nombre...">
+          <div class="grid-2">
+            <div><label>Hora Inicio</label><select id="pr-h1"></select></div>
+            <div><label>Hora Fin</label><select id="pr-h2"></select></div>
+          </div>
+          <label>LÍNEA DE PROCESO</label>
+          <select id="pr-linea" onchange="actualizarEtiquetasPrueba()">
+            <option value="MM1">MM1</option>
+            <option value="MM2">MM2</option>
+            <option value="Molino">Molino</option>
+          </select>
+          <hr style="margin:15px 0; border:0; border-top:1px solid #eee">
+          <div class="grid-2">
+            <div id="group-c1"><label id="lbl-c1">C1</label><input type="text" id="pr-c1"></div>
+            <div id="group-c2"><label id="lbl-c2">C2</label><input type="text" id="pr-c2"></div>
+          </div>
+          <div class="grid-2">
+            <div id="group-c3"><label id="lbl-c3">C3</label><input type="text" id="pr-c3"></div>
+            <div id="group-c4"><label id="lbl-c4">C4</label><input type="text" id="pr-c4"></div>
+          </div>
+          <div class="grid-2">
+            <div id="group-c5"><label id="lbl-c5">C5</label><input type="text" id="pr-c5"></div>
+            <div id="group-c6"><label id="lbl-c6">C6</label><input type="text" id="pr-c6"></div>
+          </div>
+          <button class="btn-submit" onclick="enviarPrueba()">🚀 REGISTRAR PRUEBA</button>
+        </div>
+      </div>
+    </div>
+    <div id="global-loader" class="loader"></div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyppGmi8b2zz8kwSf5lzySKy_ngH8ZXQllaa8v1Hs7qxDBdEV51yOuN5so9AnVjHq98/exec"; 
+    let USER="", MAQ="MM1", ASSETS={}, MODS=[false,false,false], INC_REC=[], PROD_ACTUAL=[];
+    let isSubmitting = false; 
+
+    function mod(n){ MODS[n-1]=true; }
+    function obtenerTurnoSegunHora() {
+      const hora = new Date().getHours();
+      if (hora >= 6 && hora < 14) return "Mañana";
+      if (hora >= 14 && hora < 22) return "Tarde";
+      return "Noche";
+    }
+
+    function ejecutarLogin(){
+      const u=document.getElementById("user").value, p=document.getElementById("pass").value;
+      if(!u || !p) return;
+      document.getElementById("btn-login").disabled = true;
+      document.getElementById("login-status").innerText="conectando...";
+      fetch(SCRIPT_URL, { method:'POST', body: new URLSearchParams({accion:'login', user:u, pass:p})})
+      .then(r=>r.json()).then(res=>{
+        if(res.success){
+          USER=res.user; ASSETS=res;
+          document.getElementById("login-screen").classList.add("hidden");
+          document.getElementById("app").classList.remove("hidden");
+          document.getElementById("header-usuario").innerText=USER.toUpperCase();
+          const hoy = new Date();
+          const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+          const dia = String(hoy.getDate()).padStart(2, '0');
+          document.getElementById("g-fecha").value = `${hoy.getFullYear()}-${mes}-${dia}`;
+          poblar("g-turno", ["Mañana","Tarde","Noche"]);
+          document.getElementById("g-turno").value = obtenerTurnoSegunHora();
+          const mqs=["MM1","MM2"];
+          document.getElementById("tabs-maquinas").innerHTML=mqs.map(m=>`<button class="tab-btn ${m==='MM1'?'active':''}" onclick="setMaq(event,'${m}')">${m}</button>`).join("");
+          poblar("i-mot", res.motivos);
+          poblar("md-op", res.operarios);
+          actualizarDesplegablesHoras();
+          setMaq(null, "MM1");
+          actualizarEtiquetasPrueba();
+        } else {
+          alert("Error de login");
+          document.getElementById("btn-login").disabled = false;
+        }
+      }).finally(()=>document.getElementById("login-status").innerText="");
+    }
+
+    function sincronizarTodo() {
+      actualizarDesplegablesHoras();
+      setMaq(null, MAQ);
+    }
+
+    function actualizarDesplegablesHoras(){
+      const t=document.getElementById("g-turno").value;
+      let h=[];
+      if(t==='Mañana') h=r(6,14); else if(t==='Tarde') h=r(14,22); else h=r(22,23).concat(r(0,6));
+      const html=h.map(x=>`<option value="${x}">${x}</option>`).join("");
+      ["i-h1","i-h2","pr-h1","pr-h2"].forEach(id=>document.getElementById(id).innerHTML=html);
+    }
+
+    function r(s,e){
+      let res=[];
+      for(let i=s; i<=(e===23?23:e); i++){
+        for(let m=0; m<60; m+=10){
+          if(i===e && m>0 && e!==23) break;
+          res.push(i.toString().padStart(2,'0')+":"+m.toString().padStart(2,'0'));
+        }
+      }
+      if(e!==23) res.push(e.toString().padStart(2,'0')+":00");
+      return res;
+    }
+
+    function setMaq(e, m){
+      MAQ=m; MODS=[false,false,false]; 
+      cancelarEdicion();
+      if(e){
+        document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+        e.target.classList.add("active");
+      }
+      document.getElementById("txt-maquina").innerText = "MÁQUINA: " + m;
+      document.getElementById("form-std").classList.toggle("hidden", m==='Medios densos');
+      document.getElementById("form-md").classList.toggle("hidden", m!=='Medios densos');
+      poblar("i-maq", ASSETS["activos"+(m==='Medios densos'?'MD':m)]);
+      document.getElementById("global-loader").innerText="Cargando datos...";
+      fetch(SCRIPT_URL, { method:'POST', body:new URLSearchParams({accion:'getProduccion', maquina:m, fecha:document.getElementById("g-fecha").value, turno:document.getElementById("g-turno").value})})
+      .then(r=>r.json()).then(res=>{
+        if(m==='Medios densos'){
+          document.getElementById("md-hmi").value=res.hMaq;
+          document.getElementById("md-hpi").value=res.hProd;
+          document.getElementById("md-ci").value=res.cont;
+        } else document.getElementById("h-ini").value=res.horas;
+        PROD_ACTUAL = res.actual;
+        dibujarListaProduccion(PROD_ACTUAL, true, "lista-prod-actual");
+        dibujarListaProduccion(res.anterior, false, "lista-prod-anterior");
+        dibujarHistorial(res.ultimasInc);
+      }).finally(()=>document.getElementById("global-loader").innerText="");
+    }
+
+    function dibujarListaProduccion(lista, editable, containerId) {
+      const div = document.getElementById(containerId);
+      if(!lista || lista.length === 0) {
+        div.innerHTML = "<p style='color:gray; font-size:12px'>Sin registros.</p>";
+        return;
+      }
+      div.innerHTML = lista.map((p, idx) => `
+        <div class="prod-item">
+          <div class="prod-info">
+            <strong>Lote: ${p.lote}</strong><br>
+            <span style="font-size:12px">${MAQ === 'Medios densos' ? 'H.Maq: '+p.hMaq + (p.m3Agua ? ' | '+p.m3Agua+'m³' : '') : 'Horas: '+p.hIni+' a '+p.hFin}</span>
+          </div>
+          ${editable ? `
+            <div class="prod-btns">
+              <button class="btn-edit action-btn" onclick="cargarParaEditar('${p.id}')">✎</button>
+              <button class="btn-delete action-btn" onclick="borrarProduccion('${p.id}')">✕</button>
+            </div>
+          ` : `<span class="badge-prev">Anterior</span>`}
+        </div>
+      `).join("");
+    }
+
+    function cargarParaEditar(id) {
+      const p = PROD_ACTUAL.find(x => x.id === id);
+      if(!p) return;
+      document.getElementById("p-id").value = p.id;
+      document.getElementById("p-lote").value = p.lote;
+      if(MAQ === 'Medios densos') {
+        document.getElementById("md-op").value = p.usuario;
+        document.getElementById("md-hmi").value = p.hMaqIni; document.getElementById("md-hmf").value = p.hMaqFin;
+        document.getElementById("md-hpi").value = p.hProdIni; document.getElementById("md-hpf").value = p.hProdFin;
+        document.getElementById("md-ci").value = p.contIni; document.getElementById("md-cf").value = p.contFin;
+        document.getElementById("md-fesi").value = p.fesi; document.getElementById("md-obs").value = p.obs;
+        document.getElementById("md-agua").value = p.m3Agua || "";
+      } else {
+        document.getElementById("h-ini").value = p.hIni; document.getElementById("h-fin").value = p.hFin;
+      }
+      document.getElementById("btn-env-std").innerText = "ACTUALIZAR REGISTRO";
+      document.getElementById("btn-env-md").innerText = "ACTUALIZAR MEDIOS DENSOS";
+      document.getElementById("btn-canc-edit").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelarEdicion() {
+      document.getElementById("p-id").value = "";
+      document.getElementById("p-lote").value = "";
+      document.getElementById("md-agua").value = "";
+      document.getElementById("btn-env-std").innerText = "GUARDAR REGISTRO";
+      document.getElementById("btn-env-md").innerText = "GUARDAR MEDIOS DENSOS";
+      document.getElementById("btn-canc-edit").classList.add("hidden");
+    }
+
+    function borrarProduccion(id) {
+      if(!confirm("¿Borrar este registro definitivamente?")) return;
+      api({ accion: 'borrarProduccion', maquina: MAQ, id: id }, () => {
+        PROD_ACTUAL = PROD_ACTUAL.filter(x => x.id !== id);
+        dibujarListaProduccion(PROD_ACTUAL, true, "lista-prod-actual");
+      });
+    }
+
+    function contieneDecimales(ids) {
+      for (let id of ids) {
+        const val = document.getElementById(id).value;
+        if (val.includes('.') || val.includes(',')) return true;
+      }
+      return false;
+    }
+
+    function enviarProd(){
+      const pId = document.getElementById("p-id").value;
+      if (contieneDecimales(['h-ini', 'h-fin'])) return alert("⚠️ ERROR: No se permiten decimales.");
+      const d={
+        accion:'guardarHoras', maquina:MAQ, usuario:USER, id: pId,
+        fecha: document.getElementById("g-fecha").value, turno: document.getElementById("g-turno").value,
+        horasIni: document.getElementById("h-ini").value, horasFin: document.getElementById("h-fin").value, lote: document.getElementById("p-lote").value
+      };
+      if(!d.horasFin || !d.lote) return alert("Faltan datos");
+      api(d, (res)=>{ 
+        if(res.record) {
+          if (pId) { const idx = PROD_ACTUAL.findIndex(x => x.id === pId); if(idx !== -1) PROD_ACTUAL[idx] = res.record; }
+          else { PROD_ACTUAL.push(res.record); }
+          dibujarListaProduccion(PROD_ACTUAL, true, "lista-prod-actual");
+          cancelarEdicion();
+          document.getElementById("h-ini").value = res.record.hFin; document.getElementById("h-fin").value = "";
+        }
+      });
+    }
+
+    function enviarMD(){
+      const pId = document.getElementById("p-id").value;
+      if (contieneDecimales(['md-hmi', 'md-hmf', 'md-hpi', 'md-hpf', 'md-ci', 'md-cf', 'md-agua'])) return alert("⚠️ ERROR: No se permiten decimales.");
+      const d={
+        accion:'guardarMD', maquina:MAQ, usuario:USER, id: pId,
+        fecha: document.getElementById("g-fecha").value, turno: document.getElementById("g-turno").value,
+        operario: document.getElementById("md-op").value,
+        hMaqIni: document.getElementById("md-hmi").value, hMaqFin: document.getElementById("md-hmf").value,
+        hProdIni: document.getElementById("md-hpi").value, hProdFin: document.getElementById("md-hpf").value,
+        contIni: document.getElementById("md-ci").value, contFin: document.getElementById("md-cf").value,
+        fesi: document.getElementById("md-fesi").value, obs: document.getElementById("md-obs").value, lote: document.getElementById("p-lote").value,
+        m3Agua: document.getElementById("md-agua").value
+      };
+      if(!d.hMaqFin || !d.hProdFin || !d.contFin || !d.lote) return alert("Faltan datos");
+      api(d, (res)=>{ 
+        if(res.record) {
+          if (pId) { const idx = PROD_ACTUAL.findIndex(x => x.id === pId); if(idx !== -1) PROD_ACTUAL[idx] = res.record; }
+          else { PROD_ACTUAL.push(res.record); }
+          dibujarListaProduccion(PROD_ACTUAL, true, "lista-prod-actual");
+          cancelarEdicion();
+          document.getElementById("md-hmi").value = res.record.hMaqFin;
+          document.getElementById("md-hpi").value = res.record.hProdFin;
+          document.getElementById("md-ci").value = res.record.contFin;
+          ["md-hmf","md-hpf","md-cf","md-agua"].forEach(id=>document.getElementById(id).value="");
+        }
+      });
+    }
+
+    function api(p, cb){
+      if(isSubmitting) return; isSubmitting = true;
+      document.querySelectorAll(".btn-submit, .action-btn").forEach(b => b.disabled = true);
+      document.getElementById("global-loader").innerText="Guardando...";
+      fetch(SCRIPT_URL, {method:'POST', body:new URLSearchParams(p)})
+      .then(r=>r.json()).then(res=>{ if(res.success){ cb(res); } else alert("Error: "+res.error); })
+      .finally(()=>{ isSubmitting = false; document.querySelectorAll(".btn-submit, .action-btn").forEach(b => b.disabled = false); document.getElementById("global-loader").innerText=""; });
+    }
+
+    function poblar(id, a){ document.getElementById(id).innerHTML=a.map(x=>`<option value="${x}">${x}</option>`).join(""); }
+    function dibujarHistorial(lista) {
+      const div = document.getElementById("lista-historial");
+      if (!lista || lista.length === 0) { div.innerHTML = "<h4>🕒 ÚLTIMAS INCIDENCIAS</h4><p style='font-size:12px; color:gray;'>No hay incidencias.</p>"; return; }
+      div.innerHTML = "<h4>🕒 ÚLTIMAS INCIDENCIAS</h4>" + lista.map(inc => `<div style="background:#fff; border-left:4px solid #bdc3c7; padding:10px; margin-bottom:8px; font-size:12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1)"><div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--accent)"><span>⚠️ ${inc.motivo}</span><span>⏱️ ${inc.horas}h</span></div><div><b>Activo:</b> ${inc.activo}</div></div>`).join("");
+    }
+    function setSeccion(s){
+      document.getElementById("sec-horas").classList.toggle("hidden", s!=='horas');
+      document.getElementById("sec-inc").classList.toggle("hidden", s!=='inc');
+      document.getElementById("st-horas").classList.toggle("active", s==='horas');
+      document.getElementById("st-inc").classList.toggle("active", s==='inc');
+    }
+    function cambiarModulo(m){
+      document.getElementById("modulo-produccion").classList.toggle("hidden", m!=='produccion');
+      document.getElementById("modulo-pruebas").classList.toggle("hidden", m!=='pruebas');
+      document.getElementById("nav-prod").classList.toggle("active", m==='produccion');
+      document.getElementById("nav-pruebas").classList.toggle("active", m==='pruebas');
+    }
+    function enviarInc(){
+      api({accion:'guardarIncidencia', maquina:MAQ, usuario:USER, fecha:document.getElementById("g-fecha").value, turno:document.getElementById("g-turno").value, horaParada:document.getElementById("i-h1").value, horaArranque:document.getElementById("i-h2").value, motivo:document.getElementById("i-mot").value, maquinaAfectada:document.getElementById("i-maq").value, observaciones:document.getElementById("i-obs").value}, (res)=>{ INC_REC.push({id: res.idUnico, txt: `${res.idUnico.substring(0,4)} | ${document.getElementById("i-mot").value}`}); document.getElementById("i-obs").value = ""; dibujarRecientes(); });
+    }
+    function enviarPrueba(){
+      const d={accion:'guardarPrueba', usuario:USER, fecha:document.getElementById("g-fecha").value, turno:document.getElementById("g-turno").value, proveedor:document.getElementById("pr-prov").value, hInicio:document.getElementById("pr-h1").value, hFin:document.getElementById("pr-h2").value, linea:document.getElementById("pr-linea").value, campo1:document.getElementById("pr-c1").value, campo2:document.getElementById("pr-c2").value, campo3:document.getElementById("pr-c3").value, campo4:document.getElementById("pr-c4").value, campo5:document.getElementById("pr-c5").value, campo6:document.getElementById("pr-c6").value};
+      if(!d.proveedor) return alert("Falta el proveedor");
+      api(d, ()=>{ ["pr-prov","pr-c1","pr-c2","pr-c3","pr-c4","pr-c5","pr-c6"].forEach(id=>document.getElementById(id).value=""); });
+    }
+    function dibujarRecientes(){
+      document.getElementById("lista-recientes").innerHTML="<h4>Recientes:</h4>" + INC_REC.map(i=>`<div class="prod-item"><span>${i.txt}</span><button onclick="borrarInc('${i.id}')" class="btn-delete action-btn">✕</button></div>`).join("");
+    }
+    function borrarInc(id){ if(!confirm("¿Borrar?")) return; api({accion:'borrarIncidencia', maquina:MAQ, idUnico:id}, () => { INC_REC=INC_REC.filter(x=>x.id!==id); dibujarRecientes(); }); }
+    function actualizarEtiquetasPrueba() {
+      const linea = document.getElementById("pr-linea").value;
+      const ids = ["c1","c2","c3","c4","c5","c6"];
+      ids.forEach(id => document.getElementById("group-"+id).classList.remove("hidden"));
+      if (linea === "MM1") { document.getElementById("lbl-c1").innerText = "MM"; document.getElementById("lbl-c2").innerText = "FE"; document.getElementById("lbl-c3").innerText = "MA"; document.getElementById("lbl-c4").innerText = "INOX"; document.getElementById("lbl-c5").innerText = "MERMA 1"; document.getElementById("lbl-c6").innerText = "MERMA 2"; }
+      else if (linea === "MM2") { document.getElementById("lbl-c1").innerText = "MERMA 1"; document.getElementById("lbl-c2").innerText = "MERMA 2"; document.getElementById("lbl-c3").innerText = "MA"; document.getElementById("group-c4").classList.add("hidden"); document.getElementById("group-c5").classList.add("hidden"); document.getElementById("group-c6").classList.add("hidden"); }
+    }
+  </script>
+</body>
+</html>
