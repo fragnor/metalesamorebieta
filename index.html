@@ -82,8 +82,8 @@
 
         <div id="sec-horas" class="card">
           <input type="hidden" id="p-id">
-          <label>Nº LOTE / REFERENCIA</label>
-          <input type="text" id="p-lote" placeholder="Lote obligatorio..." oninput="mod(1)">
+          <label>MATERIAL</label>
+          <select id="p-lote" onchange="mod(1)"></select>
           
           <div id="form-std">
             <div class="grid-2">
@@ -169,15 +169,16 @@
   </div>
 
   <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyppGmi8b2zz8kwSf5lzySKy_ngH8ZXQllaa8v1Hs7qxDBdEV51yOuN5so9AnVjHq98/exec"; 
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxoXGs1K72hOSnaNN4SnNq15FScDCiHhQutcfC3xDGsPle5GKyj7zr7PwSJr-XxLYTN/exec"; 
     let USER="", MAQ="MM1", ASSETS={}, MODS=[false,false,false], INC_REC=[], PROD_ACTUAL=[];
     let isSubmitting = false; 
 
     function mod(n){ MODS[n-1]=true; }
     function obtenerTurnoSegunHora() {
-      const hora = new Date().getHours();
-      if (hora >= 6 && hora < 14) return "Mañana";
-      if (hora >= 14 && hora < 22) return "Tarde";
+      const ahora = new Date();
+      const minutos = ahora.getHours() * 60 + ahora.getMinutes();
+      if (minutos >= 390 && minutos < 900) return "Mañana"; // 06:30 a 15:00
+      if (minutos >= 900 && minutos < 1380) return "Tarde"; // 15:00 a 23:00
       return "Noche";
     }
 
@@ -203,6 +204,7 @@
           document.getElementById("tabs-maquinas").innerHTML=mqs.map(m=>`<button class="tab-btn ${m==='MM1'?'active':''}" onclick="setMaq(event,'${m}')">${m}</button>`).join("");
           poblar("i-mot", res.motivos);
           poblar("md-op", res.operarios);
+          poblar("p-lote", res.materiales || []);
           actualizarDesplegablesHoras();
           setMaq(null, "MM1");
           actualizarEtiquetasPrueba();
@@ -218,24 +220,24 @@
       setMaq(null, MAQ);
     }
 
+    function generarRangoMinutos(inicioMin, finMin) {
+      let res = [];
+      for (let m = inicioMin; m <= finMin; m += 10) {
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const mm = String(m % 60).padStart(2, '0');
+        res.push(`${hh}:${mm}`);
+      }
+      return res;
+    }
+
     function actualizarDesplegablesHoras(){
       const t=document.getElementById("g-turno").value;
       let h=[];
-      if(t==='Mañana') h=r(6,14); else if(t==='Tarde') h=r(14,22); else h=r(22,23).concat(r(0,6));
+      if(t==='Mañana') h = generarRangoMinutos(390, 900); // 06:30 a 15:00
+      else if(t==='Tarde') h = generarRangoMinutos(900, 1380); // 15:00 a 23:00
+      else h = generarRangoMinutos(1320, 1430).concat(generarRangoMinutos(0, 360)); // 22:00 a 06:00
       const html=h.map(x=>`<option value="${x}">${x}</option>`).join("");
       ["i-h1","i-h2","pr-h1","pr-h2"].forEach(id=>document.getElementById(id).innerHTML=html);
-    }
-
-    function r(s,e){
-      let res=[];
-      for(let i=s; i<=(e===23?23:e); i++){
-        for(let m=0; m<60; m+=10){
-          if(i===e && m>0 && e!==23) break;
-          res.push(i.toString().padStart(2,'0')+":"+m.toString().padStart(2,'0'));
-        }
-      }
-      if(e!==23) res.push(e.toString().padStart(2,'0')+":00");
-      return res;
     }
 
     function setMaq(e, m){
@@ -273,7 +275,7 @@
       div.innerHTML = lista.map((p, idx) => `
         <div class="prod-item">
           <div class="prod-info">
-            <strong>Lote: ${p.lote}</strong><br>
+            <strong>Material: ${p.lote}</strong><br>
             <span style="font-size:12px">${MAQ === 'Medios densos' ? 'H.Maq: '+p.hMaq + (p.m3Agua ? ' | '+p.m3Agua+'m³' : '') : 'Horas: '+p.hIni+' a '+p.hFin}</span>
           </div>
           ${editable ? `
@@ -289,8 +291,15 @@
     function cargarParaEditar(id) {
       const p = PROD_ACTUAL.find(x => x.id === id);
       if(!p) return;
+      const selMat = document.getElementById("p-lote");
+      if (p.lote && ![...selMat.options].some(o => o.value === p.lote)) {
+        const opt = document.createElement("option");
+        opt.value = p.lote;
+        opt.text = p.lote;
+        selMat.add(opt);
+      }
       document.getElementById("p-id").value = p.id;
-      document.getElementById("p-lote").value = p.lote;
+      selMat.value = p.lote;
       if(MAQ === 'Medios densos') {
         document.getElementById("md-op").value = p.usuario;
         document.getElementById("md-hmi").value = p.hMaqIni; document.getElementById("md-hmf").value = p.hMaqFin;
@@ -309,7 +318,7 @@
 
     function cancelarEdicion() {
       document.getElementById("p-id").value = "";
-      document.getElementById("p-lote").value = "";
+      document.getElementById("p-lote").selectedIndex = 0;
       document.getElementById("md-agua").value = "";
       document.getElementById("btn-env-std").innerText = "GUARDAR REGISTRO";
       document.getElementById("btn-env-md").innerText = "GUARDAR MEDIOS DENSOS";
@@ -389,7 +398,7 @@
       .finally(()=>{ isSubmitting = false; document.querySelectorAll(".btn-submit, .action-btn").forEach(b => b.disabled = false); document.getElementById("global-loader").innerText=""; });
     }
 
-    function poblar(id, a){ document.getElementById(id).innerHTML=a.map(x=>`<option value="${x}">${x}</option>`).join(""); }
+    function poblar(id, a){ document.getElementById(id).innerHTML=(a || []).map(x=>`<option value="${x}">${x}</option>`).join(""); }
     function dibujarHistorial(lista) {
       const div = document.getElementById("lista-historial");
       if (!lista || lista.length === 0) { div.innerHTML = "<h4>🕒 ÚLTIMAS INCIDENCIAS</h4><p style='font-size:12px; color:gray;'>No hay incidencias.</p>"; return; }
